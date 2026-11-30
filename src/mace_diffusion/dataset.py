@@ -19,7 +19,7 @@ import torch
 from mace.data import Configuration, AtomicData
 
 from configs.config import atom_type_dir, element_to_z, z_table, LARGE_CUTOFF
-from RDKit import Chem
+from rdkit import Chem
 
 class NodEmbedding:
     """Manual .mol2 parser (no ASE/RDKit dependency)."""
