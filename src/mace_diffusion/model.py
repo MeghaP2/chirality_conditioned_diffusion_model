@@ -1,7 +1,7 @@
 """
 Architecture: wraps a vanilla (energy-model) MACE instance, replacing its
 energy readout with an equivariant 1x1o vector readout (predicted noise per
-atom), and adds two separate conditioning pathways:
+atom) and 1x1e readout to distinguish between desired chirality, and adds two separate conditioning pathways:
   - timestep/noise-level, injected by ADDITION into the scalar node features
     (standard, DDPM-style)
   - chirality label y, injected by CONCATENATION + learned projection (more
@@ -110,7 +110,7 @@ class MaceDiffusionWrapper(nn.Module):
     #    cross = cross / s2
     #    return self.tp_pseudo(cross, v)
 
-        def forward(self, data, x_t, t_per_atom, sigma, x0, y):
+    def forward(self, data, x_t, t_per_atom, sigma, x0, y):
         node_attrs = data["node_attrs"]
         batch_idx  = data["batch"]
 
