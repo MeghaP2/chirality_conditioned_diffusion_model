@@ -9,10 +9,11 @@ import torch
 from mace.tools.torch_geometric import Batch
 from pathlib import Path
 from .diffusion import get_karras_sigmas, edm_scalings
-
+from .dataset import unit_signed_volume
 
 @torch.no_grad()
 def sample_mace_heun(wrapper, template_graph, sigmas, sigma_data, sample_sigma_min, sample_sigma_max,y,num_steps=500,guidance_scale=0.1,create_graph:bool=True,chiral_w=5.0,track=None):
+    device = template_graph.positions.device
     x0_template = template_graph.positions
     
     N = x0_template.shape[0]
