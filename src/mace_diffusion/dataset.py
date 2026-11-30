@@ -144,7 +144,7 @@ class MaceMolecularDataset(torch.utils.data.Dataset):
             V=unit_signed_volume(pos,torch.tensor(q).view(4,1))
             h=1.0 if lab=="S" else -1.0
             role[q[0]],role[q[1]],role[q[2]],role[q[3]]=1,2,3,4
-        atomic_data.chiral_index=torch.tensor(quads,dtype=torch.long).t().continguous() if quads else torch.zeros((4,0),dtype=torch.long)
+        atomic_data.chiral_index=torch.tensor(quads,dtype=torch.long).t().contiguous() if quads else torch.zeros((4,0),dtype=torch.long)
         atomic_data.role=role
         bond_edge_index = torch.tensor(bond_edges, dtype=torch.long).t().contiguous()
         angle_index = build_angle_index(bond_edge_index)
@@ -159,9 +159,20 @@ class MaceMolecularDataset(torch.utils.data.Dataset):
         return atomic_data
 
 
-def load_dataset(csv_path="chirality_data.csv", large_cutoff=LARGE_CUTOFF):
+def load_dataset(train_value,csv_path="chirality_data.csv",large_cutoff=LARGE_CUTOFF):
     """Reads chirality_data.csv (output of data_pipeline/02) and builds the dataset."""
-    csv_data = np.loadtxt(csv_path, dtype=str)
-    files_data = csv_data[:, 0]
-    chirality_data = csv_data[:, 3:].astype(float)
-    return MaceMolecularDataset(files_data, chirality_data, large_cutoff=large_cutoff), files_data
+    csv_data=np.loadtxt(csv_path,dtype=str)
+    np.random.shuffle(csv_data)
+    train_csv_data=csv_data[:train_value]
+    val_csv_data=csv_data[train_value:]
+    train_files_data = train_csv_data[:, 0]
+    #atom_type_dir = {"C": 1, "H": 0}
+    #element_to_z = {"H": 1, "C": 6}
+    #z_table = AtomicNumberTable([1, 6]) # it is presented in a sorted arrangement
+    train_chirality_data = train_csv_data[:,3:4].astype(float)
+    val_files_data = val_csv_data[:, 0]
+    val_chirality_data = val_csv_data[:,3:4].astype(float)
+    print(len(train_files_data), len(val_files_data))
+    train_loader=MaceMolecularDataset(train_files_data, train_chirality_data, large_cutoff=large_cutoff)
+    val_loader=MaceMolecularDataset(val_files_data, val_chirality_data, large_cutoff=large_cutoff)
+    return train_loader, train_files_data, val_loader, val_files_data
