@@ -29,7 +29,7 @@ def compute_avg_num_neighbors(dataset, r_max):
 def compute_mace_diffusion_loss(wrapper, batch, sigmas, sigma_data, bond_weight=0.1,chirality_weight=0.5):
     x0 = batch.positions
     batch_idx = batch.batch
-    y = batch.y   # (num_graphs, 5)
+    y = batch.y   # (num_graphs, 1)
 
     x_t, z, sigma, t = forward_noise_ve_batched(x0, batch_idx, sigmas)
     c_in, c_skip, c_out = edm_scalings(sigma, sigma_data)
