@@ -1,18 +1,9 @@
-"""
-End-to-end sampling entry point: load checkpoint -> generate conditioned
-structures for a list of dataset indices -> write .xyz files.
-"""
-import sys
-from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
 from mace_diffusion import env_setup   # noqa: E402
 from mace_diffusion.dataset import load_dataset, NodEmbedding
 from mace_diffusion.checkpoint import load_checkpoint, rebuild_from_checkpoint
 from mace_diffusion.sample import sample_mace_heun, save_xyz
 import torch
-
+from configs import config as cfg
 device = env_setup.device
 
 CHECKPOINT_PATH = "checkpoints/mace_diffusion_checkpoint.pt"
@@ -20,8 +11,10 @@ N_ATOMS = 29             # nonane
 NUM_SAMPLING_STEPS = 200
 INDICES = [0, 1, 5, 10, 20]   # which dataset entries' labels/topology to condition on
 
-dataset, files_data = load_dataset("chirality_data.csv")
-
+#dataset, files_data = load_dataset("chirality_data.csv")
+dataset, files_data_t,val_dataset, files_data_c = load_dataset(70,"chirality_data.csv",large_cutoff=cfg.LARGE_CUTOFF)
+#loader = DataLoader(dataset, batch_size=12, shuffle=True)
+#val_loader=DataLoader(val_dataset,batch_size=12,shuffle=True)
 checkpoint = load_checkpoint(CHECKPOINT_PATH, device)
 mace_model, wrapper = rebuild_from_checkpoint(checkpoint, device)
 wrapper.eval()
@@ -46,7 +39,7 @@ for idx in INDICES:
         sample_sigma_min, sample_sigma_max, y=y_true, num_steps=NUM_SAMPLING_STEPS,
     )
 
-    atom_types, _, _ = NodEmbedding().node_embedding(files_data[idx])
+    atom_types, _, _ = NodEmbedding().node_embedding(files_data_t[idx])
     atom_types_tensor = torch.tensor(atom_types).to(device)
     out_path = f"outputs/conditioned_new_mol_{idx}.xyz"
     save_xyz(N=N_ATOMS, coords=new_mol, atomtypes=atom_types_tensor, filename=out_path)
