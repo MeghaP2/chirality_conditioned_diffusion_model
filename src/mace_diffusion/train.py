@@ -4,7 +4,7 @@ that reconstructs x0 exactly, given c_skip/c_out -- not the noise, not x0
 directly), plus the training loop and an auxiliary angle-error diagnostic.
 """
 import torch
-
+import torch.nn as nn
 from .diffusion import forward_noise_ve_batched, edm_scalings
 from .dataset import unit_signed_volume
 
@@ -42,11 +42,11 @@ def compute_mace_diffusion_loss(wrapper, batch, sigmas, sigma_data, bond_weight=
     coord_loss = ((F - F_target) ** 2).mean()
 
     i,j=batch.bond_edge_index
-    x0_pred=F*c_out+x_t*skip
+    x0_pred=F*c_out+x_t*c_skip
     d0_pred=(x0_pred[j]-x0_pred[i]).norm(dim=-1)
     d0=(x0[j]-x0[i]).norm(dim=-1)
     gate=(sigma_data**2) / (sigma[i].squeeze(-1)**2 + sigma_data**2)
-    bond_loss=gate*((d0-d0_pred)**2).mean()
+    bond_loss=(gate*(d0-d0_pred)**2).mean()
 
     q=batch.chiral_index
     if q.shape[1]>0:
@@ -73,31 +73,33 @@ def compute_angle_error(coords, angle_index, true_angles_deg):
     pred_angles_deg = cos_angle.arccos() * 180 / torch.pi
     return (pred_angles_deg - true_angles_deg).abs().mean().item()
 
-from torch.optim.lr_scheduler import LinearLR, CosineAnnealingLR, SequentialLR
+from torch.optim.lr_scheduler import LinearLR, CosineAnnealingLR, SequentialLR   # at the top of train.py
 
-num_epochs = 100
-steps_per_epoch = len(loader)
-total_steps = num_epochs * steps_per_epoch
-warmup_steps = 3 * steps_per_epoch
+def optimizer_param(wrapper, loader, NUM_EPOCHS):
+    steps_per_epoch = len(loader)
+    total_steps = NUM_EPOCHS * steps_per_epoch
+    warmup_steps = 3 * steps_per_epoch
 
-#optimizer = torch.optim.AdamW(wrapper.parameters(), lr=3e-4)
-chiral_params = list(wrapper.chiral_scale.parameters())
-chiral_ids = {id(p) for p in chiral_params}
-decay = [p for p in wrapper.parameters() if id(p) not in chiral_ids]
-optimizer = torch.optim.AdamW([{"params": decay, "weight_decay": 0.01},
-                               {"params": chiral_params, "weight_decay": 0.0}], lr=3e-4)
-scheduler = SequentialLR(
-    optimizer,
-    schedulers=[
-        LinearLR(optimizer, start_factor=0.01, total_iters=warmup_steps),
-        CosineAnnealingLR(optimizer, T_max=total_steps - warmup_steps, eta_min=1e-6),
-    ],
-    milestones=[warmup_steps],
-)
+    chiral_params = list(wrapper.chiral_scale.parameters())
+    chiral_ids = {id(p) for p in chiral_params}
+    decay = [p for p in wrapper.parameters() if id(p) not in chiral_ids]
+    optimizer = torch.optim.AdamW([{"params": decay, "weight_decay": 0.01},
+                                   {"params": chiral_params, "weight_decay": 0.0}], lr=3e-4)
+    scheduler = SequentialLR(
+        optimizer,
+        schedulers=[
+            LinearLR(optimizer, start_factor=0.01, total_iters=warmup_steps),
+            CosineAnnealingLR(optimizer, T_max=total_steps - warmup_steps, eta_min=1e-6),
+        ],
+        milestones=[warmup_steps],
+    )
+    return optimizer, scheduler
 
-def train(wrapper, loader, sigmas, sigma_data, optimizer, num_epochs, log_every=10):
-    wrapper.train()
+def train(wrapper, loader, val_loader, sigmas, sigma_data, optimizer, scheduler, num_epochs,device):
+    #wrapper.train()
+    train_hist, val_hist = [], []
     for epoch in range(num_epochs):
+        print(f"current epoch is {epoch}")
 
         # ---- train ----
         wrapper.train()
@@ -130,4 +132,4 @@ def train(wrapper, loader, sigmas, sigma_data, optimizer, num_epochs, log_every=
         train_hist.append(train_loss)
         val_hist.append(val_loss)
 
-    return wrapper
+    return wrapper, train_hist, val_hist
