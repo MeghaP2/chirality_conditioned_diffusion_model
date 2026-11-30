@@ -1,4 +1,4 @@
-# (Working on pip installation!!!)
+> **Status:** research code under active development; pip install packaging is in progress. A quick end-to-end test is in [test/](test/).
 # MACE-Based Equivariant Diffusion for Chirality-Aware Conformer Generation
 
 A MACE (equivariant GNN) diffusion model that generates 3D conformers of
