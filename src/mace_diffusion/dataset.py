@@ -117,7 +117,7 @@ class MaceMolecularDataset(torch.utils.data.Dataset):
         mol=Chem.MolFromMolFile(self.files_data[idx],removeHs=False)
         Chem.AssignStereochemistryFrom3D(mol)
         Chem.AssignStereochemistry(mol,cleanIt=True,force=True)
-        centers=mol.FindMolChiralCenters(mol,useLegacyImplementation=False)
+        centers=Chem.FindMolChiralCenters(mol,useLegacyImplementation=False)
         pos = torch.tensor(coords, dtype=torch.float)
         pos = pos - pos.mean(dim=0, keepdim=True)  # center on geometric centroid
         y = torch.tensor(self.chirality_data[idx, :], dtype=torch.float).unsqueeze(0)  
@@ -138,7 +138,7 @@ class MaceMolecularDataset(torch.utils.data.Dataset):
         quads, orient=[],[]
         role=torch.zeros(len(atom_types),dtype=torch.long)
         for a, lab in centers:
-            nbrs=sorted(Chem.GetAtomWithIdx(a).GetNeighbors(), key=lambda n: int(n.GetProp("_CIPRank")), reverse=True)
+            nbrs=sorted(mol.GetAtomWithIdx(a).GetNeighbors(), key=lambda n: int(n.GetProp("_CIPRank")), reverse=True)
             q=[a]+[n.GetIdx() for n in nbrs[:3]]
             quads.append(q)
             V=unit_signed_volume(pos,torch.tensor(q).view(4,1))
