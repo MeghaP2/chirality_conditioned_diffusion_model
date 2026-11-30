@@ -196,3 +196,13 @@ def build_mace_model(cfg, avg_num_neighbors, atomic_energies, device):
         radial_MLP=cfg.RADIAL_MLP
     )
     return mace_model.to(device)
+
+# model.py
+def build_wrapper(cfg, avg_num_neighbors, sigma_data, device):
+    atomic_energies = np.zeros(cfg.NUM_ELEMENTS)
+    mace_model = build_mace_model(cfg, avg_num_neighbors, atomic_energies, device)
+    wrapper = MaceDiffusionWrapper(
+        mace_model, y_dim=cfg.Y_DIM, cond_dim=cfg.COND_DIM, sigma_data=sigma_data,
+        r_max=cfg.R_MAX, num_layers=cfg.NUM_LAYERS,
+    ).to(device)
+    return wrapper
